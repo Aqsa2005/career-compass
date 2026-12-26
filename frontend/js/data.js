@@ -1,19 +1,22 @@
-/**
- * CareerCompass - Data Service
- * This file handles all data retrieval operations from the FastAPI backend.
- * The frontend remains decoupled from the specific data source.
- */
 
 /**
- * Loads and verifies the connection to the career database backend.
- * @returns {Promise<Object>} Status object.
+ * CareerCompass - Data Service
+ * Connects the frontend to the deployed Render FastAPI backend.
+ */
+
+const API_BASE_URL = "https://career-compass-backend-ssc5.onrender.com";
+
+/**
+ * Check backend connection
  */
 async function loadDatabase() {
   try {
-    const response = await fetch('http://127.0.0.1:8000/');
+    const response = await fetch(`${API_BASE_URL}/`);
+
     if (!response.ok) {
-      throw new Error(`Failed to contact backend: ${response.statusText}`);
+      throw new Error(`Backend error: ${response.status}`);
     }
+
     return { success: true };
   } catch (error) {
     console.error("Error contacting CareerCompass backend:", error);
@@ -22,40 +25,37 @@ async function loadDatabase() {
 }
 
 /**
- * Retrieves careers, filtered by path and matching interests using FastAPI.
- * @param {string} [path] - The path to filter by (e.g. 'Science', 'Commerce', 'Law')
- * @param {string[]} [selectedInterests] - Array of interest tags to match
- * @returns {Promise<Array>} List of matching career objects
+ * Get careers
  */
 async function getCareers(path = null, selectedInterests = []) {
   try {
-    let url = 'http://127.0.0.1:8000/careers';
+    let url = `${API_BASE_URL}/careers`;
 
     if (path) {
-      // /careers/match returns curated careers plus any AI-generated ones
-      // for this path/interest combo (auto-refreshed periodically server-side,
-      // so this stays fast on normal reloads and only grows when new roles
-      // are actually generated).
       const params = new URLSearchParams({ path });
-      if (selectedInterests && selectedInterests.length > 0) {
-        params.set('interests', selectedInterests.join(','));
+
+      if (selectedInterests.length > 0) {
+        params.set("interests", selectedInterests.join(","));
       }
-      url = `http://127.0.0.1:8000/careers/match?${params.toString()}`;
+
+      url = `${API_BASE_URL}/careers/match?${params.toString()}`;
     }
 
     const response = await fetch(url);
+
     if (!response.ok) {
-      throw new Error(`Failed to fetch careers: ${response.statusText}`);
+      throw new Error(`Failed to fetch careers: ${response.status}`);
     }
 
     let results = await response.json();
 
-    // Fallback client-side filter in case the endpoint didn't already
-    // narrow by interest (e.g. no path selected).
-    if (!path && selectedInterests && selectedInterests.length > 0) {
+    if (!path && selectedInterests.length > 0) {
       const lowerSelected = selectedInterests.map(i => i.toLowerCase());
-      results = results.filter(career => 
-        career.interests.some(interest => lowerSelected.includes(interest.toLowerCase()))
+
+      results = results.filter(career =>
+        (career.interests || []).some(interest =>
+          lowerSelected.includes(interest.toLowerCase())
+        )
       );
     }
 
@@ -67,15 +67,16 @@ async function getCareers(path = null, selectedInterests = []) {
 }
 
 /**
- * Retrieves the full list of paths from FastAPI.
- * @returns {Promise<Array>} List of path objects
+ * Get career paths
  */
 async function getPaths() {
   try {
-    const response = await fetch('http://127.0.0.1:8000/paths');
+    const response = await fetch(`${API_BASE_URL}/paths`);
+
     if (!response.ok) {
-      throw new Error(`Failed to fetch paths: ${response.statusText}`);
+      throw new Error(`Failed to fetch paths: ${response.status}`);
     }
+
     return await response.json();
   } catch (error) {
     console.error("Error in getPaths:", error);
@@ -84,34 +85,38 @@ async function getPaths() {
 }
 
 /**
- * Retrieves a single career details by its unique string ID from FastAPI.
- * @param {string} id - The career ID (e.g., 'data-scientist')
- * @returns {Promise<Object|null>} The career object or null if not found
+ * Get one career by ID
  */
 async function getCareerById(id) {
   try {
-    const response = await fetch(`http://127.0.0.1:8000/career/${encodeURIComponent(id)}`);
+    const response = await fetch(
+      `${API_BASE_URL}/career/${encodeURIComponent(id)}`
+    );
+
+    if (response.status === 404) return null;
+
     if (!response.ok) {
-      if (response.status === 404) return null;
-      throw new Error(`Failed to fetch career details: ${response.statusText}`);
+      throw new Error(`Failed to fetch career: ${response.status}`);
     }
+
     return await response.json();
   } catch (error) {
-    console.error(`Error in getCareerById for ${id}:`, error);
+    console.error("Error in getCareerById:", error);
     throw error;
   }
 }
 
 /**
- * Retrieves the full list of entrance exams from FastAPI.
- * @returns {Promise<Array>} List of exam objects
+ * Get entrance exams
  */
 async function getExams() {
   try {
-    const response = await fetch('http://127.0.0.1:8000/exams');
+    const response = await fetch(`${API_BASE_URL}/exams`);
+
     if (!response.ok) {
-      throw new Error(`Failed to fetch exams: ${response.statusText}`);
+      throw new Error(`Failed to fetch exams: ${response.status}`);
     }
+
     return await response.json();
   } catch (error) {
     console.error("Error in getExams:", error);
@@ -120,55 +125,61 @@ async function getExams() {
 }
 
 /**
- * Helper to fetch a specific exam by ID from FastAPI.
- * @param {string} id - The exam ID
- * @returns {Promise<Object|null>} The exam object or null
+ * Get one exam by ID
  */
 async function getExamById(id) {
   try {
-    const response = await fetch(`http://127.0.0.1:8000/exam/${encodeURIComponent(id)}`);
+    const response = await fetch(
+      `${API_BASE_URL}/exam/${encodeURIComponent(id)}`
+    );
+
+    if (response.status === 404) return null;
+
     if (!response.ok) {
-      if (response.status === 404) return null;
-      throw new Error(`Failed to fetch exam details: ${response.statusText}`);
+      throw new Error(`Failed to fetch exam: ${response.status}`);
     }
+
     return await response.json();
   } catch (error) {
-    console.error(`Error in getExamById for ${id}:`, error);
+    console.error("Error in getExamById:", error);
     throw error;
   }
 }
 
 /**
- * Retrieves colleges/universities from FastAPI, with option to filter by path or location.
- * @param {string} [pathFilter] - Optional path to filter by
- * @param {string} [locationFilter] - Optional location filter ('india' or 'abroad')
- * @returns {Promise<Array>} Unique sorted array of college objects: { name, location, paths[], careers[] }
+ * Get colleges and apply filters
  */
 async function getColleges(pathFilter = null, locationFilter = null) {
   try {
-    const response = await fetch('http://127.0.0.1:8000/colleges');
+    const response = await fetch(`${API_BASE_URL}/colleges`);
+
     if (!response.ok) {
-      throw new Error(`Failed to fetch colleges: ${response.statusText}`);
+      throw new Error(`Failed to fetch colleges: ${response.status}`);
     }
-    
+
     let collegesList = await response.json();
 
-    // Apply location filter
     if (locationFilter) {
       const locLower = locationFilter.toLowerCase();
-      collegesList = collegesList.filter(c => c.location.toLowerCase() === locLower);
-    }
 
-    // Apply path filter
-    if (pathFilter) {
-      const pathLower = pathFilter.toLowerCase();
-      collegesList = collegesList.filter(c => 
-        c.paths.some(p => p.toLowerCase() === pathLower)
+      collegesList = collegesList.filter(c =>
+        (c.location || "").toLowerCase() === locLower
       );
     }
 
-    // Sort alphabetically
-    return collegesList.sort((a, b) => a.name.localeCompare(b.name));
+    if (pathFilter) {
+      const pathLower = pathFilter.toLowerCase();
+
+      collegesList = collegesList.filter(c =>
+        (c.paths || []).some(p =>
+          p.toLowerCase() === pathLower
+        )
+      );
+    }
+
+    return collegesList.sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
   } catch (error) {
     console.error("Error in getColleges:", error);
     throw error;
@@ -176,16 +187,18 @@ async function getColleges(pathFilter = null, locationFilter = null) {
 }
 
 /**
- * Consults the AI College Advisor with a custom query.
- * @param {string} query - The query for the AI
- * @returns {Promise<Object>} An object containing { answer, colleges, exams }
+ * AI College Advisor
  */
 async function consultCollegesAI(query) {
   try {
-    const response = await fetch(`http://127.0.0.1:8000/ai/colleges/consult?query=${encodeURIComponent(query)}`);
+    const response = await fetch(
+      `${API_BASE_URL}/ai/colleges/consult?query=${encodeURIComponent(query)}`
+    );
+
     if (!response.ok) {
-      throw new Error(`Failed to consult AI: ${response.statusText}`);
+      throw new Error(`AI College consultation failed: ${response.status}`);
     }
+
     return await response.json();
   } catch (error) {
     console.error("Error in consultCollegesAI:", error);
@@ -194,16 +207,18 @@ async function consultCollegesAI(query) {
 }
 
 /**
- * Consults the AI Exam Guide with a custom query.
- * @param {string} query - The query for the AI
- * @returns {Promise<Object>} An object containing { answer, colleges, exams }
+ * AI Exam Guide
  */
 async function consultExamsAI(query) {
   try {
-    const response = await fetch(`http://127.0.0.1:8000/ai/exams/consult?query=${encodeURIComponent(query)}`);
+    const response = await fetch(
+      `${API_BASE_URL}/ai/exams/consult?query=${encodeURIComponent(query)}`
+    );
+
     if (!response.ok) {
-      throw new Error(`Failed to consult AI: ${response.statusText}`);
+      throw new Error(`AI Exam consultation failed: ${response.status}`);
     }
+
     return await response.json();
   } catch (error) {
     console.error("Error in consultExamsAI:", error);
@@ -211,7 +226,9 @@ async function consultExamsAI(query) {
   }
 }
 
-// Expose these methods globally so main.js can use them
+/**
+ * Expose functions globally
+ */
 window.CareerCompassData = {
   loadDatabase,
   getPaths,
@@ -223,4 +240,3 @@ window.CareerCompassData = {
   consultCollegesAI,
   consultExamsAI
 };
-
